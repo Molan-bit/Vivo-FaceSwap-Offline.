@@ -16,6 +16,7 @@ Android project scaffold for consent-based, on-device photo-to-photo and photo-t
 - MediaPipe BlazeFace short-range detection is wired into the UI for the selected image / first video frame.
 - The face detector model is downloaded during Gradle build and SHA-256 checked.
 - ONNX Runtime Android dependency and a generic ONNX session wrapper are present.
+- A FaceSwapEngine interface defines the future photo replacement integration boundary; it is not a working swap implementation.
 - Face replacement, identity transfer, full-video frame processing, audio handling, and MP4 export are not implemented yet.
 
 ## Build
@@ -32,5 +33,6 @@ Face detection runs locally on the device after the model is bundled. Use only s
 2. Photo/video selection using Android Photo Picker.
 3. Media preview.
 4. Offline face detection (implemented in source; build/device verification pending).
-5. Select and validate a compatible face editing model.
-6. Process video frames, preserve audio, and export MP4.
+5. Define the face replacement engine contract and document model licensing / compatibility gates.
+6. Select a license-compatible model and implement the photo-to-photo pipeline.
+7. Process video frames, preserve audio, and export MP4.
