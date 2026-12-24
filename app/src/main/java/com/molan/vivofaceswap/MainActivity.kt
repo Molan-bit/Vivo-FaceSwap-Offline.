@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +35,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.molan.vivofaceswap.ai.FaceDetectionEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -47,21 +50,30 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FaceSwapApp() {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
     var selectedVideo by remember { mutableStateOf<Uri?>(null) }
+    var detectionMessage by remember { mutableStateOf("Deteksi wajah belum dijalankan.") }
+    var isDetecting by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         selectedImage = uri
-        if (uri != null) selectedVideo = null
+        if (uri != null) {
+            selectedVideo = null
+            detectionMessage = "Media berubah. Jalankan deteksi wajah lagi."
+        }
     }
 
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         selectedVideo = uri
-        if (uri != null) selectedImage = null
+        if (uri != null) {
+            selectedImage = null
+            detectionMessage = "Media berubah. Jalankan deteksi wajah lagi."
+        }
     }
 
     val previewUri = selectedImage ?: selectedVideo
@@ -99,7 +111,7 @@ private fun FaceSwapApp() {
             ) {
                 Text("Vivo FaceSwap Offline", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Pilih foto atau video untuk melihat pratinjau sebelum diproses.",
+                    "Pilih foto atau video, lalu jalankan deteksi wajah secara offline.",
                     modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)
                 )
 
@@ -129,7 +141,7 @@ private fun FaceSwapApp() {
                     previewUri == null -> Text("Belum ada media yang dipilih.")
                     previewBitmap != null -> {
                         Text(
-                            if (selectedImage != null) "Pratinjau Foto" else "Pratinjau Video (gambar awal)",
+                            if (selectedImage != null) "Pratinjau Foto" else "Pratinjau Video (frame pertama)",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -138,7 +150,7 @@ private fun FaceSwapApp() {
                             contentDescription = "Pratinjau media terpilih",
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(220.dp),
+                                .height(200.dp),
                             contentScale = ContentScale.Fit
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -154,12 +166,45 @@ private fun FaceSwapApp() {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    enabled = previewBitmap != null && !isDetecting,
+                    onClick = {
+                        val bitmap = previewBitmap ?: return@Button
+                        coroutineScope.launch {
+                            isDetecting = true
+                            detectionMessage = "Sedang mendeteksi wajah..."
+                            detectionMessage = try {
+                                val faces = withContext(Dispatchers.Default) {
+                                    FaceDetectionEngine(context).use { engine ->
+                                        engine.detect(bitmap)
+                                    }
+                                }
+                                if (faces.isEmpty()) {
+                                    "Tidak ada wajah terdeteksi pada media ini."
+                                } else {
+                                    "Terdeteksi ${faces.size} wajah pada ${if (selectedImage != null) "foto" else "frame pertama video"}."
+                                }
+                            } catch (error: Exception) {
+                                "Deteksi gagal: ${error.localizedMessage ?: "kesalahan tidak diketahui"}"
+                            }
+                            isDetecting = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isDetecting) "Mendeteksi..." else "Deteksi Wajah")
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(detectionMessage, style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    "Pratinjau video menampilkan satu frame, bukan memutar seluruh video.",
+                    "Video saat ini dianalisis dari frame pertama saja. Pemrosesan seluruh frame video akan dibuat pada tahap berikutnya.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Aplikasi hanya mengakses media yang kamu pilih.",
+                    "Pemrosesan deteksi berjalan di perangkat. Gunakan media dan wajah orang yang memberi izin.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
