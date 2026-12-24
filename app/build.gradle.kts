@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -20,6 +22,10 @@ android {
         compose = true
     }
 
+    androidResources {
+        noCompress += "tflite"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -37,8 +43,47 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
 
-    // Local ONNX model inference. Model weights are added only after validation.
+    // Face detection and future local model inference.
+    implementation("com.google.mediapipe:tasks-vision:0.10.33")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+val faceDetectorModel = layout.projectDirectory.file("src/main/assets/face_detection_short_range.tflite")
+val downloadFaceDetectorModel = tasks.register("downloadFaceDetectorModel") {
+    outputs.file(faceDetectorModel)
+    onlyIf { !faceDetectorModel.asFile.exists() }
+    doLast {
+        val destination = faceDetectorModel.asFile
+        destination.parentFile.mkdirs()
+        val temporary = File(destination.absolutePath + ".tmp")
+        try {
+            uri("https://huggingface.co/litert-community/MediaPipe-FaceDetector-BlazeFace-Short-Range/resolve/main/blaze_face_short_range.tflite")
+                .toURL().openStream().use { input ->
+                    temporary.outputStream().use { output -> input.copyTo(output) }
+                }
+            val digest = MessageDigest.getInstance("SHA-256")
+            val actualHash = temporary.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }
+            val expectedHash = "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f"
+            check(actualHash == expectedHash) {
+                "Face detector model checksum mismatch. Expected $expectedHash, got $actualHash"
+            }
+            temporary.copyTo(destination, overwrite = true)
+        } finally {
+            temporary.delete()
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadFaceDetectorModel)
 }
