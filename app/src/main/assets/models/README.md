@@ -1,20 +1,21 @@
 # Model assets
 
-This folder is reserved for validated ONNX model files used by the offline inference layer.
+## Face detection model
 
-## Current status
+The Android build downloads the MediaPipe BlazeFace short-range face detector into:
+`app/src/main/assets/face_detection_short_range.tflite`
 
-- ONNX Runtime Android is included in the app.
-- `OnnxModelRunner.kt` can load a model from this folder and expose its input/output names.
-- No FaceSwap model weights are included yet.
-- Face detection, landmark alignment, identity embedding, face generation, and video frame processing are not implemented yet.
+- Source: MediaPipe sample model download manifest, using the litert-community hosted model.
+- Model format: TensorFlow Lite.
+- SHA-256: `b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f`
+- Verification: the Gradle download task checks the SHA-256 before accepting the file.
+- Runtime: MediaPipe Tasks Vision, on-device.
+- Purpose: face bounding-box detection only; it does not identify a person or replace a face.
 
-## Before adding a model
+The model is fetched during the first Gradle build, so internet access is needed once to prepare the build. The installed app performs detection locally and does not need a network connection for this task.
 
-1. Confirm the model license permits the intended personal use and redistribution (if the model will be committed).
-2. Record the exact source, version, license, file size, and cryptographic checksum.
-3. Document input/output tensor names, shapes, color order, normalization, and expected image size.
-4. Test CPU inference and memory use on the target Vivo V21 before enabling it in the UI.
-5. Keep model files out of Git until their license and size have been checked.
+## ONNX model assets
 
-Do not rename an arbitrary ONNX file to make it appear compatible. The runner is model-agnostic; preprocessing and postprocessing must be implemented for the exact model selected.
+This folder is also reserved for future validated ONNX model files used by the offline inference layer. No face replacement model weights are included.
+
+Before adding any further model, confirm its license, source, version, file size, checksum, tensor names/shapes, preprocessing, and target-device performance. Do not rename an arbitrary model to make it appear compatible.
