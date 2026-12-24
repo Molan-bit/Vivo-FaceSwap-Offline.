@@ -36,5 +36,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+
+    // Local ONNX model inference. Model weights are added only after validation.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
