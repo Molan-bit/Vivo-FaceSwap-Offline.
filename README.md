@@ -5,30 +5,32 @@ Android project scaffold for consent-based, on-device photo-to-photo and photo-t
 ## Target device
 - Vivo V21 / Android 12
 - Kotlin, Jetpack Compose, Android Gradle Plugin
-- ONNX Runtime Android for local model inference
+- MediaPipe Tasks Vision for local face detection
+- ONNX Runtime Android reserved for future compatible ONNX models
 - Android MediaCodec planned for video frame decoding and MP4 export
 
 ## Current status
 - Android project structure and Compose UI are present.
 - Android Photo Picker supports selecting one photo or one video.
 - The selected image or first video frame can be previewed.
-- ONNX Runtime Android dependency is included.
-- `OnnxModelRunner.kt` provides a basic loader and inference-session wrapper for ONNX assets.
-- No FaceSwap model weights are included yet. Face detection, alignment, identity transfer, frame processing, audio handling, and export remain future work.
+- MediaPipe BlazeFace short-range detection is wired into the UI for the selected image / first video frame.
+- The face detector model is downloaded during Gradle build and SHA-256 checked.
+- ONNX Runtime Android dependency and a generic ONNX session wrapper are present.
+- Face replacement, identity transfer, full-video frame processing, audio handling, and MP4 export are not implemented yet.
 
 ## Build
-Open in Android Studio with JDK 17 and allow Gradle sync. A Gradle wrapper has not been added yet. The latest changes have not yet been verified by an Android build.
+Open in Android Studio with JDK 17 and allow Gradle sync. The first build needs internet access to download the face detector model. A Gradle wrapper has not been added yet. The latest changes have not yet been verified by an Android build or tested on a Vivo V21.
 
-## Model requirements
-Only add model weights after checking their license, source, file size, checksum, tensor names/shapes, preprocessing, and performance on the target device. See `app/src/main/assets/models/README.md`.
+## Models
+See `app/src/main/assets/models/README.md` for the face detector model source and checksum. The detector finds face locations only; it does not perform face replacement. Future model weights must have a clear license, verified source, documented tensor specifications, and acceptable performance on the target device.
 
 ## Privacy and consent
-Use only source photos and videos you own or have permission to edit. Obtain consent from anyone whose likeness is used. Processing is intended to remain on-device once a compatible model is integrated.
+Face detection runs locally on the device after the model is bundled. Use only source photos and videos you own or have permission to edit. Obtain consent from anyone whose likeness is used.
 
 ## Planned milestones
 1. Project scaffold and build verification.
 2. Photo/video selection using Android Photo Picker.
 3. Media preview.
-4. ONNX Runtime integration foundation (in progress).
-5. Select and validate compatible face detection / face editing models.
-6. Frame processing, audio handling, and MP4 export.
+4. Offline face detection (implemented in source; build/device verification pending).
+5. Select and validate a compatible face editing model.
+6. Process video frames, preserve audio, and export MP4.
