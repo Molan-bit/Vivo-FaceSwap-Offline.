@@ -17,7 +17,7 @@ Android project scaffold for consent-based, on-device photo-to-photo and photo-t
 - The face detector model is downloaded during Gradle build and SHA-256 checked.
 - ONNX Runtime Android dependency and a generic ONNX session wrapper are present.
 - A FaceSwapEngine interface defines the future photo replacement integration boundary; it is not a working swap implementation.
-- Stage 7 model review is documented; no face-swap weights are bundled because candidate weight licensing and Android compatibility are not yet verified.
+- Stage 7 model review is documented; no face-swap weights are bundled because candidate weight licensing and Android compatibility are not yet verified. See `docs/MODEL_ACQUISITION_CHECKLIST.md` for the current candidate review and approval gate.
 - Face replacement, identity transfer, full-video frame processing, audio handling, and MP4 export are not implemented yet.
 
 ## Build
