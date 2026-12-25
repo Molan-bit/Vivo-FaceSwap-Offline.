@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,49 +53,59 @@ class MainActivity : ComponentActivity() {
 private fun FaceSwapApp() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var selectedImage by remember { mutableStateOf<Uri?>(null) }
-    var selectedVideo by remember { mutableStateOf<Uri?>(null) }
-    var detectionMessage by remember { mutableStateOf("Deteksi wajah belum dijalankan.") }
+    var sourceFaceUri by remember { mutableStateOf<Uri?>(null) }
+    var targetVideoUri by remember { mutableStateOf<Uri?>(null) }
+    var detectionMessage by remember { mutableStateOf("Pilih foto wajah sumber dan video target terlebih dahulu.") }
     var isDetecting by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        selectedImage = uri
-        if (uri != null) {
-            selectedVideo = null
-            detectionMessage = "Media berubah. Jalankan deteksi wajah lagi."
+        sourceFaceUri = uri
+        detectionMessage = if (uri != null) {
+            "Foto sumber berubah. Periksa pilihan media lalu jalankan deteksi lagi."
+        } else {
+            "Pemilihan foto sumber dibatalkan."
         }
     }
 
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        selectedVideo = uri
-        if (uri != null) {
-            selectedImage = null
-            detectionMessage = "Media berubah. Jalankan deteksi wajah lagi."
+        targetVideoUri = uri
+        detectionMessage = if (uri != null) {
+            "Video target berubah. Periksa pilihan media lalu jalankan deteksi lagi."
+        } else {
+            "Pemilihan video target dibatalkan."
         }
     }
 
-    val previewUri = selectedImage ?: selectedVideo
-    val previewBitmap by produceState<Bitmap?>(initialValue = null, key1 = previewUri) {
+    val sourceBitmap by produceState<Bitmap?>(initialValue = null, key1 = sourceFaceUri) {
         value = null
-        if (previewUri != null) {
+        val uri = sourceFaceUri
+        if (uri != null) {
             value = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (selectedImage != null) {
-                        context.contentResolver.openInputStream(previewUri)?.use {
-                            BitmapFactory.decodeStream(it)
-                        }
-                    } else {
-                        val retriever = MediaMetadataRetriever()
-                        try {
-                            retriever.setDataSource(context, previewUri)
-                            retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        } finally {
-                            retriever.release()
-                        }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it)
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+
+    val targetFrameBitmap by produceState<Bitmap?>(initialValue = null, key1 = targetVideoUri) {
+        value = null
+        val uri = targetVideoUri
+        if (uri != null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, uri)
+                        retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    } finally {
+                        retriever.release()
                     }
                 }.getOrNull()
             }
@@ -105,16 +117,23 @@ private fun FaceSwapApp() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("Vivo FaceSwap Offline", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Pilih foto atau video, lalu jalankan deteksi wajah secara offline.",
-                    modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)
+                    "Pilih foto untuk identitas wajah sumber, lalu pilih video yang wajahnya akan diganti.",
+                    modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)
                 )
 
+                Text("1. Foto Wajah Sumber", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Gunakan foto wajah yang jelas dan menghadap kamera.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
                 Button(
                     onClick = {
                         imagePicker.launch(
@@ -122,10 +141,21 @@ private fun FaceSwapApp() {
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Pilih Foto") }
+                ) { Text("Pilih Foto Wajah") }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                MediaPreview(
+                    bitmap = sourceBitmap,
+                    emptyMessage = if (sourceFaceUri == null) "Belum ada foto wajah sumber." else "Pratinjau foto tidak dapat dimuat."
+                )
 
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text("2. Video Target", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Video ini akan menjadi media hasil setelah mesin Face Swap ditambahkan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
                 Button(
                     onClick = {
                         videoPicker.launch(
@@ -133,58 +163,31 @@ private fun FaceSwapApp() {
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Pilih Video") }
+                ) { Text("Pilih Video Target") }
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                when {
-                    previewUri == null -> Text("Belum ada media yang dipilih.")
-                    previewBitmap != null -> {
-                        Text(
-                            if (selectedImage != null) "Pratinjau Foto" else "Pratinjau Video (frame pertama)",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Image(
-                            bitmap = previewBitmap!!.asImageBitmap(),
-                            contentDescription = "Pratinjau media terpilih",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "Format: ${context.contentResolver.getType(previewUri).orEmpty().ifBlank { "tidak diketahui" }}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    else -> Text(
-                        "Pratinjau tidak dapat dimuat. Coba pilih file lain.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+                MediaPreview(
+                    bitmap = targetFrameBitmap,
+                    emptyMessage = if (targetVideoUri == null) "Belum ada video target." else "Frame video tidak dapat dimuat.",
+                    caption = "Pratinjau Video (frame pertama)"
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
-                    enabled = previewBitmap != null && !isDetecting,
+                    enabled = sourceBitmap != null && targetFrameBitmap != null && !isDetecting,
                     onClick = {
-                        val bitmap = previewBitmap ?: return@Button
+                        val source = sourceBitmap ?: return@Button
+                        val target = targetFrameBitmap ?: return@Button
                         coroutineScope.launch {
                             isDetecting = true
-                            detectionMessage = "Sedang mendeteksi wajah..."
+                            detectionMessage = "Sedang mendeteksi wajah pada foto dan video..."
                             detectionMessage = try {
-                                val faces = withContext(Dispatchers.Default) {
+                                val counts = withContext(Dispatchers.Default) {
                                     FaceDetectionEngine(context).use { engine ->
-                                        engine.detect(bitmap)
+                                        engine.detect(source).size to engine.detect(target).size
                                     }
                                 }
-                                if (faces.isEmpty()) {
-                                    "Tidak ada wajah terdeteksi pada media ini."
-                                } else {
-                                    "Terdeteksi ${faces.size} wajah pada ${if (selectedImage != null) "foto" else "frame pertama video"}."
-                                }
+                                "Deteksi selesai: ${counts.first} wajah pada foto sumber dan ${counts.second} wajah pada frame pertama video."
                             } catch (error: Exception) {
                                 "Deteksi gagal: ${error.localizedMessage ?: "kesalahan tidak diketahui"}"
                             }
@@ -193,21 +196,45 @@ private fun FaceSwapApp() {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isDetecting) "Mendeteksi..." else "Deteksi Wajah")
+                    Text(if (isDetecting) "Mendeteksi..." else "Deteksi Kedua Media")
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(detectionMessage, style = MaterialTheme.typography.bodyMedium)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    "Video saat ini dianalisis dari frame pertama saja. Pemrosesan seluruh frame video akan dibuat pada tahap berikutnya.",
+                    "Tahap ini baru menyiapkan dua input dan memeriksa wajah pada foto serta frame pertama video. Penggantian wajah dan ekspor MP4 belum tersedia karena model Face Swap belum diintegrasikan.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Pemrosesan deteksi berjalan di perangkat. Gunakan media dan wajah orang yang memberi izin.",
+                    "Pemrosesan deteksi berjalan di perangkat. Gunakan foto dan video yang Anda miliki atau yang digunakan dengan izin pemiliknya.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MediaPreview(
+    bitmap: Bitmap?,
+    emptyMessage: String,
+    caption: String = "Pratinjau Foto"
+) {
+    Spacer(modifier = Modifier.height(10.dp))
+    if (bitmap != null) {
+        Text(caption, style = MaterialTheme.typography.bodyMedium)
+        Spacer(modifier = Modifier.height(6.dp))
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = caption,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(190.dp),
+            contentScale = ContentScale.Fit
+        )
+    } else {
+        Text(emptyMessage, style = MaterialTheme.typography.bodySmall)
     }
 }
